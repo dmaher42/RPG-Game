@@ -1,0 +1,2090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Narrative Quest</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/tailwind.min.css" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Lora', serif;
+            background-color: #000;
+            color: white;
+        }
+        canvas {
+            display: block;
+        }
+        #ui-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            color: #3a2d21;
+        }
+        .ui-panel {
+            position: absolute;
+            background-color: rgba(253, 246, 227, 0.9);
+            border: 4px solid #a87e3a;
+            border-radius: 8px;
+            padding: 1rem; /* Use rem for consistent scaling */
+            pointer-events: all;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            max-height: 90vh;
+            overflow-y: auto;
+            max-width: 90%;
+            width: auto;
+            min-width: 250px;
+        }
+        .modal-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            pointer-events: all;
+        }
+        .modal-content {
+            background-color: #fdf6e3;
+            color: #3a2d21;
+            padding: 2rem; /* Increased padding for better touch targets */
+            border-radius: 10px;
+            border: 4px solid #a87e3a;
+            width: 90%;
+            max-width: 700px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            max-height: 90vh;
+        }
+        .modal-scroll-content {
+            overflow-y: auto;
+            padding-right: 15px;
+        }
+        .creator-option {
+            border: 2px solid #d4cba6;
+            cursor: pointer;
+            padding: 12px;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+            background-color: #fff;
+            height: 100%;
+            min-height: 90px; /* Adjusted size */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .creator-option:hover {
+            background-color: #f0e5c6;
+        }
+        .creator-option.selected {
+            border-color: #00796b;
+            background-color: #e0f2f1;
+            transform: scale(1.05);
+            box-shadow: 0 0 10px rgba(0, 121, 107, 0.5);
+        }
+        #custom-guardian-input {
+            display: none;
+            margin-top: 10px;
+            padding: 10px;
+            width: 100%;
+            border: 2px solid #a87e3a;
+            border-radius: 5px;
+            font-family: 'Lora', serif;
+        }
+        #quest-log {
+            top: 1rem;
+            left: 1rem;
+            width: 250px;
+            transition: all 0.3s ease;
+        }
+        #quest-log.minimized {
+            width: auto;
+            padding: 0.5rem 1rem;
+            padding-right: 2rem;
+        }
+        #quest-log.minimized h1 {
+            font-size: 1.2rem;
+            margin-bottom: 0;
+        }
+        #quest-log p {
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+        #quest-log.minimized #quest-log-content {
+            display: none;
+        }
+        .xp-bar-container {
+            background-color: #d4cba6;
+            border-radius: 9999px;
+            overflow: hidden;
+            border: 2px solid #a87e3a;
+            padding: 2px;
+            margin-top: 5px;
+        }
+        .xp-bar {
+            background: linear-gradient(90deg, #c89c4a, #f7e08b);
+            height: 10px;
+            border-radius: 9999px;
+            transition: width 0.5s ease-in-out;
+        }
+        .minimize-btn {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            font-size: 1.2rem;
+            line-height: 24px;
+            text-align: center;
+            margin-top: 0;
+            font-family: monospace;
+            cursor: pointer;
+        }
+        #dialogue-box {
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            max-width: 800px;
+            min-height: 100px;
+            display: none;
+        }
+        #writing-challenge, #quest-complete, #journal-panel, #monster-created-panel, #combat-panel, #message-box {
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90%;
+            max-width: 700px;
+            display: none;
+        }
+        #writing-tips-box {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            width: 300px;
+            background-color: rgba(253, 246, 227, 0.95);
+            border: 2px solid #a87e3a;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            pointer-events: all;
+        }
+        #combat-panel {
+            text-align: center;
+        }
+        #improvement-suggestion {
+            background: #e0f2f1;
+            border-left: 4px solid #00796b;
+            padding: 10px;
+            margin-top: 15px;
+            text-align: left;
+            display: none;
+        }
+        #journal-entries {
+            text-align: left;
+            background-color: #fff;
+            padding: 15px;
+            border-radius: 5px;
+            border: 2px solid #d4cba6;
+            min-height: 200px;
+            max-height: 40vh;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+        .journal-entry {
+            background-color: #f8f0e0;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border: 2px solid #d4cba6;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+        }
+        .journal-entry:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .journal-entry h3 {
+            font-family: 'MedievalSharp', cursive;
+            color: #a87e3a;
+            margin-bottom: 5px;
+        }
+        .journal-stage {
+            font-size: 0.9em;
+            color: #5d4037;
+            font-style: italic;
+            margin-bottom: 5px;
+        }
+        .journal-entry button {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #00796b;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.8rem;
+            display: none;
+            cursor: pointer;
+        }
+        .journal-entry:hover button {
+            display: block;
+        }
+        #interact-prompt {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0,0,0,0.7);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 1.5rem;
+            font-family: 'MedievalSharp', cursive;
+            display: none;
+        }
+        #loading-message {
+            position: absolute;
+            bottom: 20%;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 1.2rem;
+            display: none;
+        }
+        h1, h2, h3 {
+            font-family: 'MedievalSharp', cursive;
+        }
+        h1 { font-size: 1.8rem; color: #a87e3a; }
+        h2 { font-size: 1.4rem; }
+        textarea, input[type="text"] {
+            width: 100%;
+            background-color: #fff;
+            border: 2px solid #d4cba6;
+            padding: 10px;
+            margin-top: 10px;
+            font-family: 'Lora', serif;
+            color: #3a2d21;
+        }
+        textarea { height: 150px; }
+        button {
+            background-color: #c89c4a;
+            color: white;
+            padding: 1rem 1.5rem; /* Increased padding for better touch targets */
+            border: none;
+            border-radius: 5px;
+            font-family: 'MedievalSharp', cursive;
+            font-size: 1.2rem;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #a87e3a;
+        }
+        button:disabled {
+            background-color: #888;
+            cursor: not-allowed;
+        }
+        #controls-info {
+            position: absolute;
+            bottom: 1rem;
+            right: 1rem;
+            background-color: rgba(0,0,0,0.5);
+            padding: 10px;
+            border-radius: 5px;
+            color: white;
+            font-size: 0.9rem;
+        }
+        #feedback-area {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 5px;
+            min-height: 24px;
+        }
+        .feedback-success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .feedback-error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .health-bar-container {
+            background-color: #d4cba6;
+            border-radius: 9999px;
+            overflow: hidden;
+            border: 2px solid #a87e3a;
+            padding: 2px;
+            margin: 0 auto;
+            width: 80%;
+        }
+        .health-bar {
+            background: linear-gradient(90deg, #d9534f, #f7d58b);
+            height: 10px;
+            border-radius: 9999px;
+            transition: width 0.5s ease-in-out;
+        }
+        .health-bar.player {
+            background: linear-gradient(90deg, #5cb85c, #90ee90);
+        }
+        .npc-name {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.5);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            text-align: center;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            white-space: nowrap;
+            display: none;
+        }
+        #message-box {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: #fdf6e3;
+            color: #3a2d21;
+            padding: 20px;
+            border: 4px solid #a87e3a;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            z-index: 200;
+            display: none;
+            text-align: center;
+            pointer-events: all;
+        }
+        .tts-loading-indicator {
+            display: inline-block;
+            width: 15px;
+            height: 15px;
+            border: 2px solid #c89c4a;
+            border-top: 2px solid transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+            vertical-align: middle;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            h1 { font-size: 1.5rem; }
+            h2 { font-size: 1.2rem; }
+            .ui-panel {
+                padding: 1rem;
+            }
+            button {
+                padding: 0.8rem 1.2rem;
+                font-size: 1rem;
+            }
+            .creator-option {
+                min-height: 80px; /* Adjusted size for mobile */
+            }
+        }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=MedievalSharp&family=Lora:wght@400;700&display=swap" rel="stylesheet">
+<style id="clickability">
+/* UI clickability & layering */
+#canvas-container canvas { position: relative; z-index: 0; }
+#ui-container { position: absolute; inset: 0; z-index: 20; pointer-events: auto; }
+#ui-container * { pointer-events: auto; }
+</style>
+<style id="engage-css">
+/* === RPG Engagement Systems === */
+#hud-bar { position: absolute; top: 12px; left: 12px; z-index: 60; display: flex; gap: 12px; align-items: center; pointer-events: auto; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial;}
+.hud-card { background: rgba(17,24,39,0.75); backdrop-filter: blur(4px); color: #fff; padding: 8px 12px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+#xp-wrap { width: 220px; } #xp-label { font-size: 12px; opacity: .85; margin-bottom: 4px; } #xp-bar { width: 100%; height: 10px; background: rgba(255,255,255,.15); border-radius: 8px; overflow: hidden; } #xp-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#34d399,#22c55e); transition: width .4s ease; }
+.hud-btns button { margin-left: 6px; padding: 6px 10px; border: 0; border-radius: 8px; cursor: pointer; font-weight: 600; } .hud-btns .primary { background: #60a5fa; color: #0b1324; } .hud-btns .ghost { background: rgba(255,255,255,.15); color: #fff; }
+#lootPopup { position: absolute; top: 70px; right: 16px; z-index: 70; display: none; } #lootPopup .card { background: #111827; color: #fff; padding: 10px 12px; border-left: 4px solid #fbbf24; border-radius: 8px; min-width: 220px; box-shadow: 0 10px 26px rgba(0,0,0,.35); }
+#spellbookPanel, #skillTreePanel { position: absolute; inset: auto 12px 12px auto; top: 120px; z-index: 65; display: none; max-width: 420px; }
+.panel-card { background: #f8fafc; color: #0b1324; border: 2px solid #0ea5e9; border-radius: 12px; padding: 12px; box-shadow: 0 12px 28px rgba(2,6,23,.25); }
+.panel-card h3 { margin: 0 0 6px 0; font-size: 16px; } .panel-card small { color: #475569; } .panel-card .pill { display:inline-block; background:#e2e8f0; border-radius:999px; padding:2px 8px; margin:2px 4px 0 0; font-size:12px; }
+.skill-tree { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; } .skill-node { background: #111827; color: #fff; padding: 8px; border-radius: 10px; border-left: 4px solid #38bdf8; font-size: 13px; } .skill-node.complete { border-left-color: #22c55e; background: #064e3b; }
+</style>
+</head>
+<body>
+
+    <div id="character-creator" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="creator-heading">
+        <div class="modal-content">
+            <div class="modal-scroll-content">
+                <h1 id="creator-heading" class="text-3xl mb-4">Create Your Guardian</h1>
+                <p class="mb-6">Design the hero who will protect the oceans.</p>
+                
+                <div class="mb-6 text-left">
+                    <h2 class="text-xl mb-2">Choose Your Guardian Type</h2>
+                    <div id="guardian-type-options" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                        <div class="creator-option" data-type="Shark Guardian" role="button" tabindex="0">
+                            <div class="text-2xl mb-1">🦈</div>
+                            <div class="font-bold">Shark Guardian</div>
+                            <p class="text-xs">A powerful armored protector of the reefs.</p>
+                        </div>
+                        <div class="creator-option" data-type="Jellyfish Guardian" role="button" tabindex="0">
+                            <div class="text-2xl mb-1">✨</div>
+                            <div class="font-bold">Jellyfish Guardian</div>
+                            <p class="text-xs">An ethereal mystic of the deep currents.</p>
+                        </div>
+                        <div class="creator-option" data-type="Manta Ray Guardian" role="button" tabindex="0">
+                            <div class="text-2xl mb-1">🌊</div>
+                            <div class="font-bold">Manta Ray Guardian</div>
+                            <p class="text-xs">A swift, graceful ranger of the open ocean.</p>
+                        </div>
+                        <div class="creator-option" data-type="custom" role="button" tabindex="0">
+                            <div class="text-2xl mb-1">✏️</div>
+                            <div class="font-bold">My Own Guardian</div>
+                            <p class="text-xs">Describe a character you've already created.</p>
+                        </div>
+                    </div>
+                    <input type="text" id="custom-guardian-input" placeholder="e.g., Sea Turtle, Octopus...">
+                </div>
+
+                <div class="mb-6 text-left">
+                    <h2 class="text-xl mb-2">Choose Your Realm</h2>
+                    <div id="guardian-domain-options" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="creator-option" data-domain="Coral Reef" role="button" tabindex="0">
+                            <div class="text-2xl mb-1">🐠</div>
+                            <p class="text-xs">Coral Reef</p>
+                        </div>
+                        <div class="creator-option" data-domain="Deep Trench" role="button" tabindex="0">
+                            <div class="text-2xl mb-1">🦑</div>
+                            <p class="text-xs">Deep Trench</p>
+                        </div>
+                        <div class="creator-option" data-domain="Kelp Forest" role="button" tabindex="0">
+                            <div class="text-2xl mb-1">🌿</div>
+                            <p class="text-xs">Kelp Forest</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <button id="start-game-btn" class="mt-4">Begin Your Journey</button>
+        </div>
+    </div>
+    
+    <div id="load-game-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="load-game-heading" style="display: none;">
+        <div class="modal-content">
+            <h1 id="load-game-heading" class="text-3xl mb-4">A Guardian Awaits...</h1>
+            <p class="mb-6">Your previous progress has been found. Would you like to continue your journey?</p>
+            <div class="flex flex-col sm:flex-row justify-center gap-4">
+                <button id="load-game-btn">Load Last Save</button>
+                <button id="start-new-game-btn" class="bg-gray-400">Start New Game</button>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="ui-container" style="visibility: hidden;">
+        <div id="quest-log" class="ui-panel" role="region" aria-labelledby="quest-heading">
+            <button id="minimize-quest-log" class="minimize-btn" aria-label="Minimize quest log">-</button>
+            <h1 id="quest-heading">Quest Log</h1>
+            <div id="quest-log-content">
+                <p id="player-level-info" class="font-bold">Level 1 Guardian</p>
+                <div class="xp-bar-container">
+                    <div id="xp-bar" class="xp-bar"></div>
+                </div>
+                <p class="mt-2 text-sm">Attack: <span id="player-attack"></span></p>
+                <p class="text-sm">Health: <span id="player-health"></span></p>
+                <p id="quest-title" class="mt-4">No active quest.</p>
+                <p id="quest-objective">Approach the Village Elder to begin.</p>
+                <div class="flex flex-col gap-2 mt-4">
+                    <button id="open-journal-btn" class="text-sm p-1">Open Journal</button>
+                    <button id="save-game-btn" class="text-sm p-1">Save Game</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="dialogue-box" class="ui-panel" role="dialog" aria-modal="true" aria-labelledby="dialogue-title">
+            <h2 id="dialogue-title">Village Elder</h2>
+            <p id="dialogue-text">Welcome, adventurer! Please, help us!</p>
+            <div class="flex justify-center">
+                 <button id="dialogue-button">Accept Quest</button>
+            </div>
+        </div>
+
+        <div id="writing-challenge" class="ui-panel" role="dialog" aria-modal="true" aria-labelledby="challenge-title">
+            <h2 id="narrative-stage"></h2>
+            <h3 id="challenge-title">Challenge: Loading...</h3>
+            <p id="challenge-prompt">Loading...</p>
+            <textarea id="writing-input" placeholder="My Guardian is a warrior of the deep, clad in armor of coral..."></textarea>
+            <div id="feedback-area" aria-live="polite"></div>
+            <button id="writing-submit">Submit Description</button>
+        </div>
+        
+        <div id="writing-tips-box" style="display: none;" role="region" aria-labelledby="tips-heading">
+            <h3 id="tips-heading" class="text-lg font-bold">Writing Tips</h3>
+            <p id="current-tips"></p>
+        </div>
+        
+        <div id="monster-created-panel" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="monster-heading" style="display: none;">
+            <div class="modal-content text-center">
+                <h1 id="monster-heading" class="text-3xl mb-4 text-red-600">A Pollution Rises from Your Words...</h1>
+                <p class="mb-6">Your description has summoned a new foe to the surface!</p>
+
+                <div class="p-6 rounded-lg border-2 border-red-800 bg-red-50 mb-6">
+                    <h2 id="monster-name" class="text-2xl font-bold my-2 text-red-800"></h2>
+                    <p id="monster-description" class="my-4 text-red-700"></p>
+                </div>
+                
+                <button id="start-combat-btn" class="bg-red-500 hover:bg-red-700">Start Combat</button>
+            </div>
+        </div>
+
+        <div id="quest-complete" class="ui-panel text-center" role="dialog" aria-modal="true" aria-labelledby="quest-complete-heading">
+            <h1 id="quest-complete-heading" class="text-2xl text-green-600">Quest Complete!</h1>
+            <p id="reward-text" class="my-4 text-lg"></p>
+            <div id="improvement-suggestion">
+                <h3 class="font-bold text-teal-800">AI Suggestion:</h3>
+                <p id="suggestion-text"></p>
+            </div>
+            <div class="flex justify-center gap-4 flex-wrap">
+                <button id="get-tip-btn">💡 Get a Tip</button>
+                <button id="try-again-btn">Try Again Myself</button>
+                <button id="continue-questing-btn">Continue Questing</button>
+            </div>
+        </div>
+        
+        <div id="combat-panel" class="ui-panel" role="dialog" aria-modal="true" aria-labelledby="combat-title">
+            <h2 id="combat-title"></h2>
+            <p id="combat-text">A fearsome foe blocks your path!</p>
+            <p class="mt-4">Your Health:</p>
+            <div class="health-bar-container" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="Player health">
+                <div id="player-health-bar" class="health-bar player"></div>
+            </div>
+            <p class="mt-2">Enemy Health:</p>
+            <div class="health-bar-container" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="Enemy health">
+                <div id="enemy-health-bar" class="health-bar"></div>
+            </div>
+            <button id="fight-button">Fight!</button>
+        </div>
+
+        <div id="journal-panel" class="ui-panel" role="dialog" aria-modal="true" aria-labelledby="journal-heading">
+            <h1 id="journal-heading" class="text-2xl">Story Journal</h1>
+            <div id="journal-entries"></div>
+            <div class="flex justify-center gap-4 mt-4">
+                <button id="copy-journal-btn">Copy Story</button>
+                <button id="close-journal-btn">Close</button>
+            </div>
+        </div>
+        
+        <div id="interact-prompt" aria-hidden="true">Press [E] to Interact</div>
+        <div id="loading-message" role="status" aria-live="polite">Changing the world...</div>
+        
+        <!-- Name tags for NPCs -->
+        <div id="elder-name" class="npc-name">Village Elder</div>
+        <div id="fisherman-name" class="npc-name">Fisherman</div>
+        <div id="sage-name" class="npc-name">Sage of the Tides</div>
+        <div id="war-torn-elder-name" class="npc-name">War-Torn Elder</div>
+
+
+        <div id="controls-info" aria-hidden="true">
+            <b>Controls:</b><br>
+            <b>W, A, S, D:</b> Move<br>
+            <b>E:</b> Interact
+        </div>
+    </div>
+    
+    <div id="message-box" class="ui-panel" role="alertdialog" aria-modal="true" aria-labelledby="message-text">
+        <p id="message-text">Message goes here.</p>
+        <button id="message-button">OK</button>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+            }
+        }
+    </script>
+    <script type="module">
+        import * as THREE from 'three';
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- GLOBAL VARIABLES & FIREBASE INIT ---
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        let userId = null;
+
+        // --- GEMINI API SETUP ---
+        const API_KEY = "";
+        const LLM_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent`;
+        const TTS_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent`;
+
+        // --- GAME STATE & CHARACTER DATA ---
+        let characterData = {
+            type: null,
+            domain: null,
+            customName: ""
+        };
+        
+        let playerStats = {
+            level: 1,
+            xp: 0,
+            xpToNextLevel: 100,
+            baseHealth: 100,
+            baseDamage: 10,
+            journal: []
+        };
+        
+        let lastSubmission = "";
+        let lastValidationResponse = null;
+        let currentMonsterName = "";
+        let currentMonsterDescription = "";
+        let currentMonsterHealth = 100;
+        let currentQuestObjective = "";
+        let currentQuestTitle = "";
+
+
+        let isTransitioning = false;
+        let transitionTime = 2000;
+        let transitionStartTime = 0;
+        let startColors = {};
+        let targetColors = {};
+
+        const narrativeStages = ["Exposition", "Rising Action", "Climax", "Falling Action", "Resolution"];
+
+const writingTips = {
+  "Exposition": "Who + Where + When. Introduce your protagonist and the setting. Use 1–2 sensory details and one line that hints at the coming problem.",
+  "Rising Action": "Escalate the problem. Add 2 obstacles that make the situation worse. Show cause → effect with transitions (Because… therefore…).",
+  "Climax": "Turning point: the most intense decision/action. Short, strong sentences; vivid verbs; describe emotion + stakes.",
+  "Falling Action": "Immediate consequences. Show what changes right after the climax. Tie up at least one loose end.",
+  "Resolution": "New normal. What’s different now? Show character growth with one reflective sentence."
+};
+        
+        // Helper function for TTS audio
+        const pcmToWav = (pcmData, sampleRate) => {
+            const numChannels = 1;
+            const bytesPerSample = 2;
+            const blockAlign = numChannels * bytesPerSample;
+            const byteRate = sampleRate * blockAlign;
+
+            const buffer = new ArrayBuffer(44 + pcmData.byteLength);
+            const view = new DataView(buffer);
+
+            // RIFF chunk
+            writeString(view, 0, 'RIFF');
+            view.setUint32(4, 36 + pcmData.byteLength, true);
+            writeString(view, 8, 'WAVE');
+
+            // fmt chunk
+            writeString(view, 12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true); // PCM format
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, 16, true); // bits per sample
+
+            // data chunk
+            writeString(view, 36, 'data');
+            view.setUint32(40, pcmData.byteLength, true);
+
+            // Write PCM data
+            new Int16Array(buffer, 44).set(pcmData);
+
+            return new Blob([view], { type: 'audio/wav' });
+        };
+
+        const writeString = (view, offset, string) => {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        };
+
+        const base64ToArrayBuffer = (base64) => {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        };
+
+
+        async function callGeminiForText(systemPrompt, userPrompt) {
+            const payload = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            "validation": { "type": "STRING" },
+                            "feedback": { "type": "STRING" },
+                            "suggestion": { "type": "STRING" },
+                            "reward_multiplier": { "type": "NUMBER" }
+                        }
+                    }
+                }
+            };
+            
+            try {
+                const response = await fetch(LLM_API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const textResponse = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (!textResponse) {
+                    console.error("Gemini API returned no text content.");
+                    return null;
+                }
+
+                return JSON.parse(textResponse);
+            } catch (error) {
+                console.error("Failed to parse JSON from Gemini API. Raw text:", textResponse, "Error:", error);
+                return null;
+            }
+        }
+
+        async function callGeminiForMonsterCreation(writing) {
+            const systemPrompt = `You are a narrative designer for a video game. The player has described a polluted area in a short story entry. Your task is to use their description to create a unique monster that represents this pollution.
+            
+            Your response MUST be a JSON object with the following schema:
+            {
+                "monster_name": "string",
+                "monster_description": "string",
+                "base_health": "number"
+            }
+            
+            The monster_name should be a creative title. The monster_description should be a short, evocative sentence. The base_health should be a number between 150 and 300, based on how threatening the player's description sounds.
+            
+            Ensure the JSON is perfectly formed. Do NOT include any other text or formatting.`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: `Player's description:\n\n${writing}` }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            "monster_name": { "type": "STRING" },
+                            "monster_description": { "type": "STRING" },
+                            "base_health": { "type": "NUMBER" }
+                        }
+                    }
+                }
+            };
+            
+            try {
+                const response = await fetch(LLM_API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const textResponse = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (!textResponse) {
+                    console.error("Gemini API returned no text content for monster creation.");
+                    return null;
+                }
+                
+                return JSON.parse(textResponse);
+            } catch (error) {
+                console.error("Failed to parse JSON from Gemini API for monster creation. Error:", error);
+                return null;
+            }
+        }
+
+        async function callGeminiForTTS(text, voiceName = "Kore") {
+             try {
+                const payload = {
+                    contents: [{ parts: [{ text: text }] }],
+                    generationConfig: {
+                        responseModalities: ["AUDIO"],
+                        speechConfig: {
+                            voiceConfig: {
+                                prebuiltVoiceConfig: { voiceName: voiceName }
+                            }
+                        }
+                    }
+                };
+                 const response = await fetch(TTS_API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType;
+
+                if (audioData && mimeType && mimeType.startsWith("audio/")) {
+                    const sampleRate = parseInt(mimeType.match(/rate=(\d+)/)[1], 10);
+                    const pcmData = base64ToArrayBuffer(audioData);
+                    const pcm16 = new Int16Array(pcmData);
+                    const wavBlob = pcmToWav(pcm16, sampleRate);
+                    return URL.createObjectURL(wavBlob);
+                }
+             } catch (error) {
+                 console.error("TTS API call failed:", error);
+                 return null;
+             }
+        }
+        
+        async function callGeminiForJournalExpansion(text) {
+             try {
+                const payload = {
+                    contents: [{ parts: [{ text: `Expand the following short story entry into a more detailed, cinematic paragraph suitable for a fantasy RPG game:\n\n${text}` }] }],
+                    generationConfig: {
+                        responseMimeType: "text/plain"
+                    }
+                };
+                 const response = await fetch(LLM_API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                 });
+                 const result = await response.json();
+                 return result?.candidates?.[0]?.content?.parts?.[0]?.text;
+             } catch (error) {
+                 console.error("Journal Expansion API call failed:", error);
+                 return null;
+             }
+        }
+
+        async function callGeminiForStoryGeneration(characterType, characterDomain) {
+            const systemPrompt = `You are a creative storyteller for a fantasy RPG video game. Based on the player's character and domain, generate a concise, one-paragraph starting narrative. The player is a ${characterType} from the ${characterDomain}. The story should set the scene for their first quest.`;
+            const payload = {
+                contents: [{ parts: [{ text: "Generate a starting narrative." }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] }
+            };
+
+            const response = await fetch(LLM_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const result = await response.json();
+            return result.candidates?.[0]?.content?.parts?.[0]?.text;
+        }
+
+        // --- SCENE SETUP ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb); // Sky blue
+        scene.fog = new THREE.Fog(0x87ceeb, 0, 200);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        // --- CAMERA SETUP (TOP-DOWN) ---
+        const aspect = window.innerWidth / window.innerHeight;
+        const viewSize = 30;
+        const camera = new THREE.OrthographicCamera(
+            -viewSize * aspect / 2, viewSize * aspect / 2,
+            viewSize / 2, -viewSize / 2,
+            1, 1000
+        );
+        camera.position.set(0, 50, 0);
+        camera.lookAt(0, 0, 0);
+        scene.add(camera);
+
+        // --- LIGHTING ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+        dirLight.position.set(-30, 50, -30);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+
+        // --- PLAYER & CONTROLS SETUP ---
+        const playerGeometry = new THREE.CapsuleGeometry(0.8, 1.6, 4, 8);
+        const playerMaterial = new THREE.MeshStandardMaterial({ color: 0xffff00 });
+        const player = new THREE.Mesh(playerGeometry, playerMaterial);
+        player.position.set(0, 1.8, 20);
+        player.castShadow = true;
+        scene.add(player);
+
+
+        // --- WORLD GEOMETRY ---
+        const groundGeometry = new THREE.PlaneGeometry(500, 500);
+        const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x228B22 });
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // --- Road ---
+        const roadPoints = [
+            new THREE.Vector3(0, 0.1, 25),
+            new THREE.Vector3(5, 0.1, 15),
+            new THREE.Vector3(0, 0.1, 5),
+            new THREE.Vector3(-5, 0.1, -5),
+            new THREE.Vector3(-15, 0.1, -15),
+            new THREE.Vector3(-20, 0.1, -5),
+            new THREE.Vector3(-25, 0.1, 0),
+            new THREE.Vector3(-20, 0.1, 10),
+            new THREE.Vector3(10, 0.1, -25)
+        ];
+        const roadCurve = new THREE.CatmullRomCurve3(roadPoints);
+        const roadGeometry = new THREE.TubeGeometry(roadCurve, 64, 2, 8, false);
+        const roadMaterial = new THREE.MeshStandardMaterial({ color: 0x966F33 });
+        const road = new THREE.Mesh(roadGeometry, roadMaterial);
+        road.receiveShadow = true;
+        scene.add(road);
+
+        // --- Instanced Trees ---
+        const treeCount = 100;
+        const trunkGeometry = new THREE.CylinderGeometry(0.5, 0.5, 8, 8);
+        const leavesGeometry = new THREE.SphereGeometry(4, 8, 8);
+        const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x8B4513 });
+        const leavesMaterial = new THREE.MeshStandardMaterial({ color: 0x006400 });
+
+        const instancedTrunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, treeCount);
+        const instancedLeaves = new THREE.InstancedMesh(leavesGeometry, leavesMaterial, treeCount);
+
+        instancedTrunks.castShadow = true;
+        instancedLeaves.castShadow = true;
+
+        const dummy = new THREE.Object3D();
+        for (let i = 0; i < treeCount; i++) {
+            const x = (Math.random() - 0.5) * 400;
+            const z = (Math.random() - 0.5) * 400;
+
+            dummy.position.set(x, 4, z);
+            dummy.updateMatrix();
+            instancedTrunks.setMatrixAt(i, dummy.matrix);
+
+            dummy.position.set(x, 10, z);
+            dummy.updateMatrix();
+            instancedLeaves.setMatrixAt(i, dummy.matrix);
+        }
+        scene.add(instancedTrunks);
+        scene.add(instancedLeaves);
+        
+        // --- GAME OBJECTS & LOGIC ---
+        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
+        let interactKeyPressed = false;
+        
+        const moveSpeed = 8.0;
+        const clock = new THREE.Clock();
+
+        let canMove = false; // New flag to control movement
+
+        const gameState = {
+            currentQuestIndex: 0,
+            quests: [
+  { id: "AWAKENING", type: "writing", title: "Exposition – Meet Your Guardian", objective: "Talk to the Village Elder to set the scene for your story.", isComplete: false, npc: "Village Elder", rewardXP: 120 },
+  { id: "SUNKEN_CITY", type: "writing", title: "Rising Action – Trouble Gathers", objective: "Find the Fisherman and describe how the problem grows.", isComplete: false, npc: "Fisherman", rewardXP: 160 },
+  { id: "GENERATED_MONSTER_FIGHT", type: "combat", title: "Climax – Face the Threat", objective: "Speak with the War-Torn Elder and prepare your decisive move.", isComplete: false, npc: "War-Torn Elder", monster: "Pollution Elemental", rewardXP: 240 },
+  { id: "SILENT_REEF", type: "writing", title: "Falling Action – After the Storm", objective: "Seek the Sage of the Tides to show consequences and repair.", isComplete: false, npc: "Sage of the Tides", rewardXP: 180 }
+],
+            isGeneratingQuest: false,
+            canInteractWith: null,
+            isCombatActive: false
+        };
+        
+        const villageElder = new THREE.Mesh(new THREE.CapsuleGeometry(1, 2, 4, 8), new THREE.MeshStandardMaterial({ color: 0x0000ff }));
+        villageElder.position.set(0, 1.8, 0);
+        villageElder.name = "Village Elder";
+        villageElder.castShadow = true;
+        scene.add(villageElder);
+        
+        const fisherman = new THREE.Mesh(new THREE.CapsuleGeometry(1, 2, 4, 8), new THREE.MeshStandardMaterial({ color: 0x808080 }));
+        fisherman.position.set(-15, 1.8, -15);
+        fisherman.name = "Fisherman";
+        fisherman.castShadow = true;
+        scene.add(fisherman);
+
+        const sageOfTheTides = new THREE.Mesh(new THREE.CapsuleGeometry(1, 2, 4, 8), new THREE.MeshStandardMaterial({ color: 0x008080 }));
+        sageOfTheTides.position.set(10, 1.8, -25);
+        sageOfTheTides.name = "Sage of the Tides";
+        sageOfTheTides.castShadow = true;
+        scene.add(sageOfTheTides);
+
+        const warTornElder = new THREE.Mesh(new THREE.CapsuleGeometry(1, 2, 4, 8), new THREE.MeshStandardMaterial({ color: 0x5a2e2e }));
+        warTornElder.position.set(-20, 1.8, 10);
+        warTornElder.name = "War-Torn Elder";
+        warTornElder.castShadow = true;
+        scene.add(warTornElder);
+
+        const pollutionElemental = new THREE.Mesh(new THREE.IcosahedronGeometry(2, 0), new THREE.MeshStandardMaterial({ color: 0x333333, flatShading: true }));
+        pollutionElemental.position.set(-25, 2, 0);
+        pollutionElemental.name = "Pollution Elemental";
+        pollutionElemental.castShadow = true;
+        pollutionElemental.visible = false;
+        scene.add(pollutionElemental);
+        
+        let createdMonster = {
+            object: pollutionElemental,
+            name: "Pollution Elemental",
+            description: "a fearsome elemental born of plastic and sludge",
+            baseHealth: 100
+        };
+
+
+        // --- COMBAT STATE ---
+        let combatState = {
+            playerHP: 100,
+            enemyHP: 100,
+            playerDamage: 10,
+            enemyDamage: 5
+        };
+        
+        function resetCombat() {
+            combatState.playerHP = playerStats.baseHealth;
+            combatState.enemyHP = createdMonster.baseHealth;
+            combatState.playerDamage = playerStats.baseDamage;
+            combatState.enemyDamage = 5 + (playerStats.level * 2);
+            updateCombatUI();
+        }
+
+        // --- UI Elements ---
+        const uiContainer = document.getElementById('ui-container');
+        const characterCreator = document.getElementById('character-creator');
+        const startGameBtn = document.getElementById('start-game-btn');
+        const customGuardianInput = document.getElementById('custom-guardian-input');
+        const playerLevelInfo = document.getElementById('player-level-info');
+        const xpBar = document.getElementById('xp-bar');
+        const playerAttackText = document.getElementById('player-attack');
+        const playerHealthText = document.getElementById('player-health');
+        const questLogTitle = document.getElementById('quest-title');
+        const questLogObjective = document.getElementById('quest-objective');
+        const dialogueBox = document.getElementById('dialogue-box');
+        const dialogueTitle = document.getElementById('dialogue-title');
+        const dialogueText = document.getElementById('dialogue-text');
+        const dialogueButton = document.getElementById('dialogue-button');
+        const writingChallengeBox = document.getElementById('writing-challenge');
+        const narrativeStageText = document.getElementById('narrative-stage');
+        const challengeTitle = document.getElementById('challenge-title');
+        const challengePrompt = document.getElementById('challenge-prompt');
+        const writingSubmitButton = document.getElementById('writing-submit');
+        const writingInput = document.getElementById('writing-input');
+        const feedbackArea = document.getElementById('feedback-area');
+        const minimizeQuestLogBtn = document.getElementById('minimize-quest-log');
+        const questLogPanel = document.getElementById('quest-log');
+        const interactPrompt = document.getElementById('interact-prompt');
+        const loadingMessage = document.getElementById('loading-message');
+        const questCompleteBox = document.getElementById('quest-complete');
+        const rewardText = document.getElementById('reward-text');
+        const tryAgainBtn = document.getElementById('try-again-btn');
+        const continueQuestingBtn = document.getElementById('continue-questing-btn');
+        const getTipBtn = document.getElementById('get-tip-btn');
+        const improvementSuggestion = document.getElementById('improvement-suggestion');
+        const suggestionText = document.getElementById('suggestion-text');
+        const journalPanel = document.getElementById('journal-panel');
+        const journalEntries = document.getElementById('journal-entries');
+        const openJournalBtn = document.getElementById('open-journal-btn');
+        const closeJournalBtn = document.getElementById('close-journal-btn');
+        const copyJournalBtn = document.getElementById('copy-journal-btn');
+        const combatPanel = document.getElementById('combat-panel');
+        const combatTitle = document.getElementById('combat-title');
+        const combatText = document.getElementById('combat-text');
+        const fightButton = document.getElementById('fight-button');
+        const playerHealthBar = document.getElementById('player-health-bar');
+        const enemyHealthBar = document.getElementById('enemy-health-bar');
+        const writingTipsBox = document.getElementById('writing-tips-box');
+        const currentTipsText = document.getElementById('current-tips');
+        const messageBox = document.getElementById('message-box');
+        const messageText = document.getElementById('message-text');
+        const messageButton = document.getElementById('message-button');
+        const dialogueLoading = document.createElement('span');
+        dialogueLoading.className = 'tts-loading-indicator';
+        const saveGameBtn = document.getElementById('save-game-btn');
+        const loadGameModal = document.getElementById('load-game-modal');
+        const loadGameBtn = document.getElementById('load-game-btn');
+        const startNewGameBtn = document.getElementById('start-new-game-btn');
+        
+        const monsterCreatedPanel = document.getElementById('monster-created-panel');
+        const monsterNameText = document.getElementById('monster-name');
+        const monsterDescriptionText = document.getElementById('monster-description');
+        const startCombatBtn = document.getElementById('start-combat-btn');
+
+        // Name tag elements
+        const elderNameTag = document.getElementById('elder-name');
+        const fishermanNameTag = document.getElementById('fisherman-name');
+        const sageNameTag = document.getElementById('sage-name');
+        const warTornElderNameTag = document.getElementById('war-torn-elder-name');
+        
+        // --- Keyboard Focus Handling for Modals ---
+        let focusableElements = [];
+        let firstFocusableElement = null;
+        let lastFocusableElement = null;
+
+        function trapFocus(e) {
+            const isTabPressed = (e.key === 'Tab' || e.keyCode === 9);
+
+            if (!isTabPressed) {
+                return;
+            }
+
+            if (e.shiftKey) { // if shift key and tab key are pressed, go backwards
+                if (document.activeElement === firstFocusableElement) {
+                    lastFocusableElement.focus();
+                    e.preventDefault();
+                }
+            } else { // if only tab key is pressed, go forwards
+                if (document.activeElement === lastFocusableElement) {
+                    firstFocusableElement.focus();
+                    e.preventDefault();
+                }
+            }
+        }
+        
+        function setFocusableElements(panel) {
+            focusableElements = panel.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+            firstFocusableElement = focusableElements[0];
+            lastFocusableElement = focusableElements[focusableElements.length - 1];
+            firstFocusableElement.focus();
+        }
+
+        // Global escape key listener to close modals
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (messageBox.style.display === 'block') {
+                    messageButton.click();
+                } else if (journalPanel.style.display === 'block') {
+                    closeJournalBtn.click();
+                }
+                // Add more conditions to close other modals as needed
+            }
+        });
+
+        function showPanel(panel) {
+            const allPanels = [
+                characterCreator, dialogueBox, writingChallengeBox, monsterCreatedPanel,
+                questCompleteBox, combatPanel, journalPanel, messageBox, loadGameModal
+            ];
+            allPanels.forEach(p => p.style.display = 'none');
+            panel.style.display = 'flex';
+            canMove = false;
+            setFocusableElements(panel);
+            panel.addEventListener('keydown', trapFocus);
+        }
+
+        function hidePanel(panel) {
+            panel.style.display = 'none';
+            canMove = true;
+            document.removeEventListener('keydown', trapFocus);
+        }
+
+
+        function showMessage(text, buttonText = "OK", onConfirm = () => {}) {
+            messageText.textContent = text;
+            messageButton.textContent = buttonText;
+            showPanel(messageBox);
+            messageButton.onclick = () => {
+                hidePanel(messageBox);
+                onConfirm();
+            };
+        }
+
+        // --- CHARACTER CREATOR LOGIC ---
+        document.querySelectorAll('#guardian-type-options .creator-option').forEach(el => {
+            el.addEventListener('click', () => {
+                document.querySelectorAll('#guardian-type-options .creator-option').forEach(opt => opt.classList.remove('selected'));
+                el.classList.add('selected');
+                characterData.type = el.dataset.type;
+                if (characterData.type === 'custom') {
+                    customGuardianInput.style.display = 'block';
+                    customGuardianInput.focus();
+                } else {
+                    customGuardianInput.style.display = 'none';
+                }
+            });
+            el.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    el.click();
+                }
+            });
+        });
+
+        document.querySelectorAll('#guardian-domain-options .creator-option').forEach(el => {
+            el.addEventListener('click', () => {
+                document.querySelectorAll('#guardian-domain-options .creator-option').forEach(opt => opt.classList.remove('selected'));
+                el.classList.add('selected');
+                characterData.domain = el.dataset.domain;
+            });
+            el.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    el.click();
+                }
+            });
+        });
+        
+        // This is the fix: Add a dedicated click listener for the start button
+        // so it always works.
+        startGameBtn.addEventListener('click', startNewGame);
+
+        // Main game start flow
+        async function startNewGame() {
+            // This is the check that prevents the game from starting if a selection is not made.
+            console.log("Attempting to start new game...");
+            if (!characterData.type || !characterData.domain) {
+                showMessage("Please select a Guardian Type and a Realm to begin your journey.");
+                return;
+            }
+            if (characterData.type === 'custom' && customGuardianInput.value.trim() === "") {
+                showMessage("Please enter a description for your custom Guardian.");
+                return;
+            }
+            characterData.customName = customGuardianInput.value.trim();
+            hidePanel(characterCreator);
+            uiContainer.style.visibility = 'visible';
+            canMove = true;
+            
+            // Generate a starting narrative using LLM
+            loadingMessage.textContent = "Generating your story...";
+            loadingMessage.style.display = 'block';
+            const startingNarrative = await callGeminiForStoryGeneration(characterData.type, characterData.domain);
+            
+            if (startingNarrative) {
+                playerStats.journal.push({
+                    title: "The Guardian's Beginning",
+                    stage: "Prologue",
+                    writing: startingNarrative
+                });
+            } else {
+                playerStats.journal.push({
+                    title: "The Guardian's Beginning",
+                    stage: "Prologue",
+                    writing: "You are a new Guardian, awakening to the silent whispers of the deep. Your journey to protect the ocean begins now."
+                });
+            }
+            loadingMessage.style.display = 'none';
+
+            showMessage("Your journey begins now. Use the W, A, S, D keys to move and find the Village Elder to start your first quest!");
+            updateUI();
+            updateQuestLog();
+        }
+
+        async function saveGame() {
+            if (!userId) {
+                console.error("User not authenticated. Cannot save game.");
+                showMessage("Error: You are not logged in. Cannot save game.", "OK");
+                return;
+            }
+            const gameDocRef = doc(db, `artifacts/${appId}/users/${userId}/game_progress/save_file`);
+            const saveData = {
+                characterData: characterData,
+                playerStats: {
+                    level: playerStats.level,
+                    xp: playerStats.xp,
+                    xpToNextLevel: playerStats.xpToNextLevel,
+                    baseHealth: playerStats.baseHealth,
+                    baseDamage: playerStats.baseDamage,
+                    // Firestore cannot store objects with non-string keys
+                    journal: JSON.stringify(playerStats.journal)
+                },
+                gameState: {
+                    currentQuestIndex: gameState.currentQuestIndex,
+                    quests: gameState.quests
+                },
+                playerLocation: {
+                    x: player.position.x,
+                    y: player.position.y,
+                    z: player.position.z
+                }
+            };
+
+            try {
+                await setDoc(gameDocRef, saveData);
+                showMessage("Game saved successfully!", "OK");
+                console.log("Game saved successfully!");
+            } catch (e) {
+                console.error("Error saving document: ", e);
+                showMessage("Error saving game. Check the console for details.", "OK");
+            }
+        }
+
+        async function loadGame() {
+            if (!userId) {
+                console.error("User not authenticated. Cannot load game.");
+                return;
+            }
+            loadingMessage.textContent = "Loading your progress...";
+            loadingMessage.style.display = 'block';
+            
+            const gameDocRef = doc(db, `artifacts/${appId}/users/${userId}/game_progress/save_file`);
+            const docSnap = await getDoc(gameDocRef);
+
+            loadingMessage.style.display = 'none';
+
+            if (docSnap.exists()) {
+                const loadedData = docSnap.data();
+                characterData = loadedData.characterData;
+                
+                // Parse the journal string back into a JSON object
+                playerStats = {
+                    ...loadedData.playerStats,
+                    journal: JSON.parse(loadedData.playerStats.journal)
+                };
+                gameState.currentQuestIndex = loadedData.gameState.currentQuestIndex;
+                gameState.quests = loadedData.gameState.quests;
+                
+                const pos = loadedData.playerLocation;
+                player.position.set(pos.x, pos.y, pos.z);
+
+                hidePanel(loadGameModal);
+                hidePanel(characterCreator);
+                uiContainer.style.visibility = 'visible';
+                canMove = true;
+                updateUI();
+                updateQuestLog();
+                showMessage("Game loaded successfully!");
+
+            } else {
+                showMessage("No saved game found. Starting a new game.", "OK", () => {
+                    hidePanel(loadGameModal);
+                    showPanel(characterCreator);
+                });
+            }
+        }
+
+        async function checkForSavedGame() {
+            if (!userId) {
+                return false;
+            }
+            const gameDocRef = doc(db, `artifacts/${appId}/users/${userId}/game_progress/save_file`);
+            const docSnap = await getDoc(gameDocRef);
+            return docSnap.exists();
+        }
+
+
+        function updateUI() {
+            playerLevelInfo.textContent = `Level ${playerStats.level} Guardian`;
+            xpBar.style.width = `${(playerStats.xp / playerStats.xpToNextLevel) * 100}%`;
+            playerAttackText.textContent = playerStats.baseDamage;
+            playerHealthText.textContent = playerStats.baseHealth;
+        }
+
+        function updateQuestLog() {
+            const currentQuest = gameState.quests[gameState.currentQuestIndex];
+            if (currentQuest) {
+                questLogTitle.textContent = currentQuest.title;
+                questLogObjective.textContent = currentQuest.objective;
+            } else {
+                questLogTitle.textContent = "All quests complete!";
+                questLogObjective.textContent = "Congratulations, Guardian!";
+            }
+        }
+        
+        // --- QUEST MANAGEMENT ---
+        async function startQuest(quest) {
+            if (quest.type === "writing") {
+                await startWritingChallenge(quest);
+            } else if (quest.type === "combat") {
+                startCombatEncounter(quest);
+            }
+        }
+
+        async function startDialogue(npcName, message, buttonText, buttonAction) {
+            dialogueTitle.textContent = npcName;
+            dialogueText.textContent = message;
+            dialogueButton.textContent = buttonText;
+            showPanel(dialogueBox);
+            
+            // TTS Integration:
+            dialogueButton.disabled = true;
+            dialogueButton.appendChild(dialogueLoading);
+            const audioUrl = await callGeminiForTTS(message);
+            dialogueButton.removeChild(dialogueLoading);
+            dialogueButton.disabled = false;
+            
+            if (audioUrl) {
+                const audio = new Audio(audioUrl);
+                audio.play();
+            }
+
+            dialogueButton.onclick = () => {
+                 if (audioUrl) { new Audio(audioUrl).pause(); }
+                 buttonAction();
+            };
+        }
+        
+        async function prepareForCombatEncounter(quest) {
+            loadingMessage.textContent = "Your words are taking shape...";
+            loadingMessage.style.display = 'block';
+            hidePanel(writingChallengeBox);
+
+            const monsterData = await callGeminiForMonsterCreation(writingInput.value.trim());
+
+            loadingMessage.style.display = 'none';
+
+            if (monsterData) {
+                createdMonster.name = monsterData.monster_name;
+                createdMonster.description = monsterData.monster_description;
+                createdMonster.baseHealth = monsterData.base_health;
+                
+                monsterNameText.textContent = createdMonster.name;
+                monsterDescriptionText.textContent = createdMonster.description;
+                showPanel(monsterCreatedPanel);
+                
+                startCombatBtn.onclick = () => {
+                    hidePanel(monsterCreatedPanel);
+                    startCombatEncounter(quest);
+                };
+            } else {
+                showMessage("The world failed to respond. The monster didn't materialize. Please try again.");
+                showPanel(writingChallengeBox);
+            }
+        }
+
+        async function startWritingChallenge(quest) {
+            const narrativeStage = narrativeStages[gameState.currentQuestIndex];
+narrativeStageText.textContent = `Narrative Stage: ${narrativeStage}`;
+challengeTitle.textContent = `Challenge: ${quest.title}`;
+const prompts = {
+  "Exposition":"Write 4–6 sentences: (1) Name/describe your protagonist, (2) Where and when, (3) 1–2 sensory details, (4) Hint at a problem.",
+  "Rising Action":"Write 5–7 sentences that escalate tension: add TWO obstacles and show cause → effect with transitions (because, therefore, so).",
+  "Climax":"Write 3–5 punchy sentences describing the turning point. Use strong verbs and short lines to show the decisive action.",
+  "Falling Action":"Write 3–5 sentences that show immediate consequences and tie off at least one loose end.",
+  "Resolution":"Write 2–4 sentences showing the new normal and how your character has changed."
+};
+const starters = {
+  "Exposition":["My guardian, ____ , wakes in ____.","The water feels/smells/sounds like ____.","But today, ____ hints at trouble…"],
+  "Rising Action":["Because ____, now ____.","Therefore, ____ decides to ____.","Just as things settle, ____ makes it worse…"],
+  "Climax":["In one breath, ____ chooses to ____.","Waves crash as ____.","Everything hinges on ____."],
+  "Falling Action":["Silence returns as ____.","The reef shows ____.","One worry remains: ____."],
+  "Resolution":["Since then, ____.","Now ____ understands ____.","The ocean keeps ____ — but ____ has changed."]
+};
+challengePrompt.innerHTML = `
+  <div class="text-left">
+    <p class="mb-2"><b>Prompt:</b> ${prompts[narrativeStage]}</p>
+    <ul class="list-disc pl-6 text-sm">
+      <li><b>Focus:</b> ${writingTips[narrativeStage]}</li>
+      <li><b>Sentence starters:</b></li>
+    </ul>
+    <div class="mt-2 p-2 border-2 border-yellow-700 rounded bg-yellow-50 text-sm">
+      ${starters[narrativeStage].map(s => `<div>• ${s}</div>`).join("")}
+    </div>
+  </div>
+`;
+            showPanel(writingChallengeBox);
+            writingInput.value = "";
+            writingTipsBox.style.display = 'block';
+            currentTipsText.textContent = writingTips[narrativeStage];
+            lastSubmission = "";
+            lastValidationResponse = null;
+
+            writingSubmitButton.onclick = async () => {
+                try {
+                    lastSubmission = writingInput.value.trim();
+                    if (lastSubmission.length < 50) {
+                        feedbackArea.textContent = "Your story needs to be more detailed! Please write at least 50 characters.";
+                        feedbackArea.className = "feedback-error";
+                        return;
+                    }
+                    loadingMessage.style.display = 'block';
+                    writingSubmitButton.disabled = true;
+    
+                    const systemPrompt = `You are a helpful creative writing tutor and editor for a narrative game. The player is a new "Guardian" character in an ocean world. The game's narrative is progressing. Your role is to evaluate the player's writing, provide constructive criticism, and suggest improvements.
+                    
+                    The player's character is: a ${characterData.type} from the ${characterData.domain}.
+                    The current quest is: "${quest.title}" with the objective: "${quest.objective}".
+                    
+                    After you provide feedback, please generate a simple, inspiring story tip for their next writing task.
+                    
+                    Your response MUST be a JSON object with the following schema:
+                    {
+                        "validation": "string",
+                        "feedback": "string",
+                        "suggestion": "string",
+                        "reward_multiplier": "number"
+                    }
+                    
+                    Ensure the JSON is perfectly formed. Do NOT include any other text or formatting.`;
+                    
+                    const response = await callGeminiForText(systemPrompt, `Player submission:\n\n${lastSubmission}`);
+                    
+                    loadingMessage.style.display = 'none';
+                    writingSubmitButton.disabled = false;
+                    
+                    if (response) {
+                        lastValidationResponse = response;
+                        const rewardXP = Math.round(quest.rewardXP * response.reward_multiplier);
+                        playerStats.xp += rewardXP;
+                        playerStats.journal.push({
+                            title: quest.title,
+                            stage: narrativeStage,
+                            writing: lastSubmission
+                        });
+
+                        // Check for branching narrative
+                        if (quest.id === "SUNKEN_CITY") {
+                            await prepareForCombatEncounter(gameState.quests[gameState.currentQuestIndex + 1]);
+                        } else {
+                            showPanel(questCompleteBox);
+                            document.getElementById('reward-text').textContent = `Quest Complete! You earned ${rewardXP} XP!`;
+                            improvementSuggestion.style.display = 'block';
+                            suggestionText.textContent = response.suggestion;
+const ok = lastSubmission.length >= 120;
+const banner = document.createElement("div");
+banner.className = ok ? "feedback-success" : "feedback-error";
+banner.style.marginTop = "10px";
+banner.textContent = ok
+  ? "Nice! You’ve likely met the depth requirement. Keep your verbs strong and stay on stage focus."
+  : "Add 2–3 more sentences with precise detail to fully meet the task depth.";
+questCompleteBox.querySelector(".flex")?.before(banner);
+                            hidePanel(writingChallengeBox);
+                            writingTipsBox.style.display = 'none';
+                            
+                            updateUI();
+                            saveGame();
+                        }
+                    } else {
+                        feedbackArea.textContent = "There was an issue processing your submission. Please try again.";
+                        feedbackArea.className = "feedback-error";
+                    }
+                } catch (error) {
+                    console.error("Writing submission failed:", error);
+                    loadingMessage.style.display = 'none';
+                    writingSubmitButton.disabled = false;
+                    feedbackArea.textContent = "An unexpected error occurred. Please check the console and try again.";
+                    feedbackArea.className = "feedback-error";
+                }
+            };
+        }
+
+        async function startCombatEncounter(quest) {
+            showPanel(combatPanel);
+            writingTipsBox.style.display = 'none';
+
+            resetCombat();
+            
+            combatTitle.textContent = createdMonster.name;
+            combatText.textContent = `${createdMonster.description}. Use your mastery of story to defeat it!`;
+            
+            fightButton.onclick = async () => {
+                loadingMessage.style.display = 'block';
+                fightButton.disabled = true;
+
+                const systemPrompt = `You are a narrative engine for a video game. The player is about to engage in combat. Their performance is directly tied to the creativity and detail of their description of the enemy's weakness. The player's character is a ${characterData.type} from the ${characterData.domain}.
+
+                The enemy is a ${createdMonster.name}, which is ${createdMonster.description}.
+
+                Your task is to analyze the player's description of a weakness or a clever strategy to defeat the enemy. The more detailed and creative the description, the higher the damage multiplier.
+                
+                Your response MUST be a JSON object with the following schema:
+                {
+                    "damage_multiplier": "number",
+                    "narrative_log": "string"
+                }
+                
+                Ensure the JSON is perfectly formed. Do NOT include any other text or formatting.`;
+
+                const response = await callGeminiForText(systemPrompt, `Player's combat strategy:\n\n${writingInput.value.trim()}`);
+                loadingMessage.style.display = 'none';
+                fightButton.disabled = false;
+
+                if (response) {
+                    const damage = playerStats.baseDamage * response.damage_multiplier;
+                    combatState.enemyHP -= damage;
+                    combatState.playerHP -= combatState.enemyDamage;
+                    combatText.textContent = `${response.narrative_log} The Elemental strikes back, and you take ${combatState.enemyDamage} damage!`;
+                    
+                    updateCombatUI();
+                    checkWinCondition(quest);
+                } else {
+                    combatText.textContent = "Your spell failed! The Elemental strikes back and you take 5 damage.";
+                    combatState.playerHP -= 5;
+                    updateCombatUI();
+                    checkWinCondition(quest);
+                }
+            };
+            
+            // Start with a writing challenge to set up the combat
+            showPanel(writingChallengeBox);
+            challengeTitle.textContent = "Challenge: Prepare for Battle!";
+            challengePrompt.textContent = `The mighty ${createdMonster.name} stands before you. Describe a unique weakness or a clever way to defeat it. Your creativity will determine your power in the fight!`;
+            writingSubmitButton.textContent = "Prepare for Combat!";
+            writingTipsBox.style.display = 'block';
+            currentTipsText.textContent = "Think of a clever way to use the environment, or your Guardian's unique abilities against the monster!";
+            
+            writingSubmitButton.onclick = () => {
+                if (writingInput.value.trim().length > 20) {
+                    hidePanel(writingChallengeBox);
+                    writingTipsBox.style.display = 'none';
+                    showPanel(combatPanel);
+                    resetCombat();
+                } else {
+                    feedbackArea.textContent = "You need to describe a plan of attack first!";
+                    feedbackArea.className = "feedback-error";
+                }
+            };
+        }
+
+        function updateCombatUI() {
+            playerHealthBar.style.width = `${Math.max(0, (combatState.playerHP / playerStats.baseHealth) * 100)}%`;
+            enemyHealthBar.style.width = `${Math.max(0, (combatState.enemyHP / createdMonster.baseHealth) * 100)}%`;
+        }
+        
+        function checkWinCondition(quest) {
+            if (combatState.playerHP <= 0) {
+                // Player loses
+                showMessage("You were defeated! You must retreat and recover.", "Try Again", () => {
+                    hidePanel(combatPanel);
+                    resetCombat();
+                    player.position.set(20, 1.8, 20); // Teleport player back to start area
+                    canMove = true;
+                });
+            } else if (combatState.enemyHP <= 0) {
+                // Player wins
+                hidePanel(combatPanel);
+                questComplete(quest);
+            }
+        }
+
+        function questComplete(quest) {
+            playerStats.xp += quest.rewardXP;
+            checkLevelUp();
+            updateUI();
+            
+            showPanel(questCompleteBox);
+            document.getElementById('reward-text').textContent = `Quest Complete! You defeated the ${createdMonster.name} and earned ${quest.rewardXP} XP!`;
+            improvementSuggestion.style.display = 'none'; // No suggestion for combat quest
+            
+            // Add a log of the combat victory to the journal
+            playerStats.journal.push({
+                title: quest.title,
+                stage: "Combat Victory",
+                writing: `You bravely faced the ${createdMonster.name} and were victorious. The land is safe once more.`
+            });
+            
+            gameState.quests[gameState.currentQuestIndex].isComplete = true;
+            gameState.currentQuestIndex++;
+            saveGame();
+        }
+
+        continueQuestingBtn.addEventListener('click', () => {
+            hidePanel(questCompleteBox);
+            updateQuestLog();
+            canMove = true;
+        });
+
+        tryAgainBtn.addEventListener('click', () => {
+            hidePanel(questCompleteBox);
+            startWritingChallenge(gameState.quests[gameState.currentQuestIndex]);
+        });
+
+        getTipBtn.addEventListener('click', () => {
+            if (lastValidationResponse && lastValidationResponse.suggestion) {
+                showMessage(`Here's a tip for next time: "${lastValidationResponse.suggestion}"`);
+            } else {
+                showMessage("There are no specific tips available for this quest right now.");
+            }
+        });
+
+        openJournalBtn.addEventListener('click', () => {
+            showPanel(journalPanel);
+            renderJournal();
+        });
+        
+        closeJournalBtn.addEventListener('click', () => {
+            hidePanel(journalPanel);
+        });
+
+        copyJournalBtn.addEventListener('click', () => {
+            const journalText = playerStats.journal.map(entry => {
+                return `---
+${entry.title} (${entry.stage})
+---
+${entry.writing}\n`;
+            }).join('\n');
+            document.execCommand('copy');
+            showMessage("Journal copied to clipboard!");
+        });
+
+        function renderJournal() {
+            journalEntries.innerHTML = "";
+            playerStats.journal.forEach((entry, index) => {
+                const entryDiv = document.createElement('div');
+                entryDiv.className = 'journal-entry my-4 border-b pb-2';
+                entryDiv.innerHTML = `
+                    <h3 class="text-xl font-bold">${entry.title}</h3>
+                    <p class="journal-stage">${entry.stage}</p>
+                    <p>${entry.writing}</p>
+                    <button class="expand-journal-btn" data-index="${index}">✨ Expand Journal</button>
+                `;
+                journalEntries.appendChild(entryDiv);
+            });
+            
+            document.querySelectorAll('.expand-journal-btn').forEach(button => {
+                 button.addEventListener('click', async (e) => {
+                     const index = e.target.dataset.index;
+                     const entry = playerStats.journal[index];
+                     e.target.disabled = true;
+                     const loadingIndicator = document.createElement('span');
+                     loadingIndicator.className = 'tts-loading-indicator';
+                     e.target.appendChild(loadingIndicator);
+                     const expandedText = await callGeminiForJournalExpansion(entry.writing);
+                     e.target.removeChild(loadingIndicator);
+                     e.target.disabled = false;
+                     if (expandedText) {
+                         playerStats.journal[index].writing = expandedText;
+                         renderJournal();
+                     } else {
+                         showMessage("Failed to expand journal entry. Please try again.");
+                     }
+                 });
+             });
+        }
+        
+        function checkLevelUp() {
+            if (playerStats.xp >= playerStats.xpToNextLevel) {
+                playerStats.level++;
+                playerStats.xp -= playerStats.xpToNextLevel;
+                playerStats.xpToNextLevel = Math.round(playerStats.xpToNextLevel * 1.5);
+                playerStats.baseHealth += 10;
+                playerStats.baseDamage += 2;
+                showMessage(`Congratulations! You have reached Level ${playerStats.level}! Your health and attack have increased.`);
+            }
+        }
+
+
+        // --- KEYBOARD CONTROLS ---
+        document.addEventListener('keydown', (event) => {
+            if (!canMove) {
+                return;
+            }
+            switch (event.key.toLowerCase()) {
+                case 'w':
+                    moveForward = true;
+                    break;
+                case 's':
+                    moveBackward = true;
+                    break;
+                case 'a':
+                    moveLeft = true;
+                    break;
+                case 'd':
+                    moveRight = true;
+                    break;
+                case 'e':
+                    if (gameState.canInteractWith && !interactKeyPressed) {
+                        interactKeyPressed = true;
+                        handleInteraction(gameState.canInteractWith);
+                    }
+                    break;
+            }
+        });
+
+        document.addEventListener('keyup', (event) => {
+            if (!canMove) {
+                return;
+            }
+            switch (event.key.toLowerCase()) {
+                case 'w':
+                    moveForward = false;
+                    break;
+                case 's':
+                    moveBackward = false;
+                    break;
+                case 'a':
+                    moveLeft = false;
+                    break;
+                case 'd':
+                    moveRight = false;
+                    break;
+                case 'e':
+                    interactKeyPressed = false;
+                    break;
+            }
+        });
+        
+        minimizeQuestLogBtn.addEventListener('click', () => {
+            questLogPanel.classList.toggle('minimized');
+            minimizeQuestLogBtn.textContent = questLogPanel.classList.contains('minimized') ? '+' : '-';
+        });
+        
+        saveGameBtn.addEventListener('click', saveGame);
+        loadGameBtn.addEventListener('click', () => loadGame());
+        startNewGameBtn.addEventListener('click', () => {
+            hidePanel(loadGameModal);
+            showPanel(characterCreator);
+        });
+
+
+        // --- GAME LOOP & ANIMATION ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+            
+            if (canMove) {
+                // Player movement
+                let direction = new THREE.Vector3();
+                if (moveForward) direction.z -= 1;
+                if (moveBackward) direction.z += 1;
+                if (moveLeft) direction.x -= 1;
+                if (moveRight) direction.x += 1;
+                direction.normalize().multiplyScalar(moveSpeed * delta);
+                player.position.add(direction);
+            }
+
+            // Update camera position to follow the player
+            camera.position.set(player.position.x, 50, player.position.z);
+
+            // NPC Interaction Detection
+            const currentQuest = gameState.quests[gameState.currentQuestIndex];
+            if (currentQuest) {
+                const npc = scene.children.find(child => child.name === currentQuest.npc);
+                if (npc) {
+                    const distance = player.position.distanceTo(npc.position);
+                    if (distance < 5) {
+                        gameState.canInteractWith = npc.name;
+                        interactPrompt.style.display = 'block';
+                        // Position name tags
+                        positionNameTag(npc.name, npc.position);
+                    } else {
+                        if (gameState.canInteractWith === npc.name) {
+                            gameState.canInteractWith = null;
+                            interactPrompt.style.display = 'none';
+                        }
+                        hideNameTag(npc.name);
+                    }
+                }
+            }
+            
+            renderer.render(scene, camera);
+        }
+        
+        function positionNameTag(name, position) {
+            let tagElement;
+            switch(name) {
+                case "Village Elder": tagElement = elderNameTag; break;
+                case "Fisherman": tagElement = fishermanNameTag; break;
+                case "Sage of the Tides": tagElement = sageNameTag; break;
+                case "War-Torn Elder": tagElement = warTornElderNameTag; break;
+            }
+            if (tagElement) {
+                const vector = new THREE.Vector3(position.x, position.y + 3, position.z);
+                vector.project(camera);
+                const screenX = (vector.x + 1) / 2 * window.innerWidth;
+                const screenY = (-vector.y + 1) / 2 * window.innerHeight;
+                tagElement.style.left = `${screenX}px`;
+                tagElement.style.top = `${screenY}px`;
+                tagElement.style.display = 'block';
+            }
+        }
+
+        function hideNameTag(name) {
+            let tagElement;
+            switch(name) {
+                case "Village Elder": tagElement = elderNameTag; break;
+                case "Fisherman": tagElement = fishermanNameTag; break;
+                case "Sage of the Tides": tagElement = sageNameTag; break;
+                case "War-Torn Elder": tagElement = warTornElderNameTag; break;
+            }
+            if (tagElement) {
+                tagElement.style.display = 'none';
+            }
+        }
+        
+        function handleInteraction(npcName) {
+            const currentQuest = gameState.quests[gameState.currentQuestIndex];
+            if (!currentQuest || currentQuest.npc !== npcName) {
+                startDialogue(npcName, "I have nothing for you at the moment. Please check your quest log.", "Close", () => hidePanel(dialogueBox));
+                return;
+            }
+
+            switch(currentQuest.id) {
+                case "AWAKENING":
+                    startDialogue(npcName, "Brave Guardian, the ocean's heart is fading. The Coral Reef, once vibrant, now whispers of despair. You must find the source of this gloom.", "Accept Quest", () => {
+                        hidePanel(dialogueBox);
+                        startQuest(currentQuest);
+                    });
+                    break;
+                case "SUNKEN_CITY":
+                    startDialogue(npcName, "The plastic tide has claimed the currents! Our fishing nets are now snagged on a city of trash. Can you describe this tragedy for me?", "Tell Your Tale", () => {
+                        hidePanel(dialogueBox);
+                        startQuest(currentQuest);
+                    });
+                    break;
+                case "GENERATED_MONSTER_FIGHT":
+                    startDialogue(npcName, "You have come to face the great Elemental of Pollution. Tell me your strategy, and I shall prepare you for the fight!", "Prepare for Combat", () => {
+                        hidePanel(dialogueBox);
+                        startQuest(currentQuest);
+                    });
+                    break;
+                case "SILENT_REEF":
+                    startDialogue(npcName, "I've heard the coral of the reef has gone silent. Its vibrant song has faded to a hush. Describe this silent beauty, so we may remember it.", "Describe the Reef", () => {
+                        hidePanel(dialogueBox);
+                        startQuest(currentQuest);
+                    });
+                    break;
+                default:
+                    startDialogue(npcName, "My thanks, Guardian. Your work has been vital. There are no new quests for you at this time.", "Close", () => hidePanel(dialogueBox));
+                    break;
+            }
+        }
+
+        async function initGame() {
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    userId = user.uid;
+                    const hasSave = await checkForSavedGame();
+                    if (hasSave) {
+                        showPanel(loadGameModal);
+                    } else {
+                        showPanel(characterCreator);
+                    }
+                } else {
+                    console.log("No user signed in. Proceeding with anonymous sign-in.");
+                    await signInAnonymously(auth);
+                }
+                animate();
+            });
+        }
+
+        window.onload = function() {
+            if (initialAuthToken) {
+                signInWithCustomToken(auth, initialAuthToken)
+                    .then(() => {
+                        initGame();
+                    })
+                    .catch((error) => {
+                        console.error("Error signing in with custom token:", error);
+                        initGame();
+                    });
+            } else {
+                initGame();
+            }
+        };
+
+        window.addEventListener('resize', () => {
+            const aspect = window.innerWidth / window.innerHeight;
+            camera.left = -viewSize * aspect / 2;
+            camera.right = viewSize * aspect / 2;
+            camera.top = viewSize / 2;
+            camera.bottom = -viewSize / 2;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+    </script>
+
+<script id="ui-guard">
+function showPanel(el){ if(!el)return; el.style.display='block'; el.removeAttribute('inert'); el.setAttribute('aria-hidden','false'); try{canMove=false;}catch(_){} requestAnimationFrame(()=>{const f=el.querySelector('button,[role="button"],[tabindex]:not([tabindex="-1"]),input,textarea,select'); if(f) try{f.focus();}catch(_){}}); }
+function hidePanel(el){ if(!el)return; el.style.display='none'; el.setAttribute('inert',''); el.setAttribute('aria-hidden','true'); try{canMove=true;}catch(_){} }
+function uiOpen(){ return Array.from(document.querySelectorAll('.panel')).some(p=>p.style.display!=='none'); }
+window.addEventListener('keydown',(e)=>{ if(!uiOpen())return; if(['w','a','s','d','W','A','S','D','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)){ e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+document.addEventListener('DOMContentLoaded',()=>{
+  const startBtn=document.querySelector('#startScreen .btn-start, #startScreen button[data-action="start"], #startScreen button, [data-screen="start"] .btn-start, [data-screen="start"] button');
+  const cg=document.getElementById('createGuardian')||document.querySelector('[data-screen="createGuardian"]');
+  if(startBtn){ startBtn.disabled=false; startBtn.tabIndex=0; startBtn.addEventListener('click',()=>{ const st=document.getElementById('startScreen')||document.querySelector('[data-screen="start"]'); if(st) hidePanel(st); if(cg) showPanel(cg); }); startBtn.addEventListener('keyup',(e)=>{ if(e.key==='Enter'||e.key===' ') startBtn.click(); },{passive:true}); }
+});
+</script>
+
+
+<div id="hud-bar">
+  <div class="hud-card" id="levelCard">Lvl <span id="levelValue">1</span></div>
+  <div class="hud-card" id="xp-wrap">
+    <div id="xp-label">XP: <span id="xpValue">0</span>/<span id="xpMax">100</span></div>
+    <div id="xp-bar"><div id="xp-fill"></div></div>
+  </div>
+  <div class="hud-card hud-btns">
+    <button id="btnSpellbook" class="ghost" title="Sentence Starter Spellbook (H)">Spellbook</button>
+    <button id="btnSkills" class="ghost" title="View Skill Tree (J)">Skills</button>
+    <button id="btnJournal" class="primary" title="Open Journal">Journal</button>
+  </div>
+</div>
+<div id="lootPopup"><div class="card">+<span id="lootName">Relic</span> added to inventory</div></div>
+<div id="spellbookPanel" class="panel">
+  <div class="panel-card">
+    <h3>Sentence Starter Spellbook</h3>
+    <small>Use these prompts to power up your writing. Press <b>H</b> to toggle.</small>
+    <div id="spellbookContent" class="mt-2"></div>
+  </div>
+</div>
+<div id="skillTreePanel" class="panel">
+  <div class="panel-card">
+    <h3>Narrative Skill Tree</h3>
+    <small>Unlock skills by demonstrating them in your writing.</small>
+    <div class="skill-tree" id="skillNodes"></div>
+  </div>
+</div>
+
+
+<script id="engage-js">
+(function(){
+  window.rpg = window.rpg || {};
+  const gs = (window.gameState = window.gameState || {});
+  gs.xp = gs.xp ?? 0; gs.level = gs.level ?? 1; gs.xpToNext = gs.xpToNext ?? 100; gs.inventory = gs.inventory ?? [];
+  gs.skills = gs.skills ?? { Character:false, Setting:false, Sensory:false, Tension:false, CauseEffect:false, ClimaxAction:false, Consequences:false, Resolution:false };
+  gs.lastSubmissionScore = 0;
+
+  const xpValue = document.getElementById('xpValue'), xpMax = document.getElementById('xpMax'), xpFill = document.getElementById('xp-fill'), levelValue = document.getElementById('levelValue');
+  const lootPopup = document.getElementById('lootPopup'), lootName = document.getElementById('lootName');
+  const skillNodes = document.getElementById('skillNodes'); const spellbookPanel = document.getElementById('spellbookPanel'); const skillTreePanel = document.getElementById('skillTreePanel');
+
+  function updateHUD(){ if(xpValue) xpValue.textContent = gs.xp; if(xpMax) xpMax.textContent = gs.xpToNext; if(levelValue) levelValue.textContent = gs.level; if(xpFill) xpFill.style.width = Math.min(100,(gs.xp/gs.xpToNext)*100)+'%'; renderSkills(); renderSpellbook(); }
+  function addXP(amount){ gs.xp += amount; let up=false; while(gs.xp>=gs.xpToNext){ gs.xp-=gs.xpToNext; gs.level+=1; gs.xpToNext=Math.round(gs.xpToNext*1.25+20); up=true;} updateHUD(); if(up) toast('Level Up! You are now level '+gs.level+'.'); }
+  function addLoot(name){ gs.inventory.push(name); if(lootPopup){ lootName.textContent=name; lootPopup.style.display='block'; setTimeout(()=>lootPopup.style.display='none',1800);} }
+  function toast(msg){ const el=document.createElement('div'); el.textContent=msg; el.style.position='absolute'; el.style.bottom='16px'; el.style.left='16px'; el.style.background='#111827'; el.style.color='#fff'; el.style.padding='8px 12px'; el.style.borderRadius='10px'; el.style.boxShadow='0 10px 24px rgba(0,0,0,.35)'; el.style.zIndex='80'; document.body.appendChild(el); setTimeout(()=>{el.remove();},2200); }
+
+  function analyzeWriting(stage, text){
+    const t=(text||'').toLowerCase(); const len=text.length;
+    const hasSensory=/(smell|scent|sound|echo|taste|salt|brine|cold|warm|rough|smooth|glow|glimmer|shadow|stink|acrid|sweet)/.test(t);
+    const hasCause=/\bbecause\b|\bso\b|\btherefore\b/.test(t);
+    const strong=(t.match(/\b(slam|shatter|clench|surge|lash|plunge|thunder|burst|snap|rip|gouge|sear|roar|lunge|stagger)\b/g)||[]).length;
+    let score=Math.min(100,Math.round(len/4))+(hasSensory?20:0)+(hasCause?20:0)+strong*3; gs.lastSubmissionScore=score;
+    if(stage==='Exposition'){ gs.skills.Character=len>60; gs.skills.Setting=len>80; gs.skills.Sensory=hasSensory; }
+    if(stage==='Rising Action'){ gs.skills.Tension=len>90; gs.skills.CauseEffect=hasCause; }
+    if(stage==='Climax'){ gs.skills.ClimaxAction=strong>=1; }
+    if(stage==='Falling Action'){ gs.skills.Consequences=len>70; }
+    if(stage==='Resolution'){ gs.skills.Resolution=len>50; }
+    renderSkills(); return score;
+  }
+  function renderSkills(){ if(!skillNodes)return; const items=[['Character','Clear protagonist intro (Exposition)'],['Setting','Time & place established (Exposition)'],['Sensory','Uses sensory detail'],['Tension','Problem escalates (Rising Action)'],['CauseEffect','Because → Therefore links'],['ClimaxAction','Decisive action at peak'],['Consequences','Immediate outcomes (Falling Action)'],['Resolution','New normal, growth shown']]; skillNodes.innerHTML=items.map(([k,l])=>'<div class="skill-node '+(gs.skills[k]?'complete':'')+'"><b>'+l+'</b>'+(gs.skills[k]?' — ✓':'')+'</div>').join(''); }
+  function renderSpellbook(){ try{ const el=document.getElementById('spellbookContent'); if(!el||!window.writingTips) return; const idx=(window.gameState?.currentQuestIndex)??0; const stage=(window.narrativeStages&&window.narrativeStages[idx])||'Exposition'; const starters={"Exposition":["My guardian, ____ , wakes in ____.","The water feels/smells/sounds like ____.","But today, ____ hints at trouble…"],"Rising Action":["Because ____, now ____.","Therefore, ____ decides to ____.","Just as things settle, ____ makes it worse…"],"Climax":["In one breath, ____ chooses to ____.","Waves crash as ____.","Everything hinges on ____."],"Falling Action":["Silence returns as ____.","The reef shows ____.","One worry remains: ____."],"Resolution":["Since then, ____.","Now ____ understands ____.","The ocean keeps ____ — but ____ has changed."]}; const tips=window.writingTips[stage]||''; el.innerHTML = '<div class="pill">'+stage+'</div><div class="mt-1"><small>'+tips+'</small></div>' + '<div class="mt-2">'+(starters[stage]||[]).map(s=>'<div>• '+s+'</div>').join('')+'</div>'; }catch(e){} }
+  function toggle(el){ if(!el)return; el.style.display=(el.style.display==='none'||!el.style.display)?'block':'none'; }
+  document.getElementById('btnSpellbook')?.addEventListener('click',()=>toggle(spellbookPanel));
+  document.getElementById('btnSkills')?.addEventListener('click',()=>toggle(skillTreePanel));
+  document.getElementById('btnJournal')?.addEventListener('click',()=>{ try{ showPanel(document.getElementById('journalPanel')||document.getElementById('writingChallengeBox')); }catch(_){}});
+  window.addEventListener('keydown',(e)=>{ if(e.key.toLowerCase()==='h') toggle(spellbookPanel); if(e.key.toLowerCase()==='j') toggle(skillTreePanel); });
+
+  (function hookQuestComplete(){
+    const qc=document.getElementById('questCompleteBox'); if(!qc) return;
+    const obs=new MutationObserver(()=>{ if(qc.style.display!=='none'){ try{ const idx=window.gameState.currentQuestIndex||0; const stage=(window.narrativeStages&&window.narrativeStages[idx])||'Exposition'; const text=(window.lastSubmission||'').toString(); const score=analyzeWriting(stage,text); const baseXP=Math.max(15,Math.min(120,Math.round(score/2))); addXP(baseXP); if(Math.random()<0.35){ const loot=['Glowing Kelp Cloak','Shell of Echoes','Tideglass Compass','Coral Charm','Pearl of Clarity','Reefwalker Boots']; addLoot(loot[Math.floor(Math.random()*loot.length)]);} toast('Quest progress saved. New areas may have unlocked.'); }catch(e){ console.warn('RPG hook error',e);} } });
+    obs.observe(qc,{attributes:true, attributeFilter:['style']});
+  })();
+
+  const originalStartCombat=window.startCombatEncounter;
+  if(typeof originalStartCombat==='function'){ window.startCombatEncounter=function(quest){ if(window.createdMonster && typeof window.createdMonster.hp==='number'){ const weaken=Math.min(0.4,(gs.lastSubmissionScore||0)/300); window.createdMonster.hp=Math.max(1,Math.round(window.createdMonster.hp*(1-weaken))); toast('Your words weaken the foe by '+Math.round(weaken*100)+'%!'); } return originalStartCombat(quest); }; }
+  updateHUD();
+})();</script>
+
+</body>
+</html>
