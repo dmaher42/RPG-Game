@@ -2018,6 +2018,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     <button id="btnSpellbook" class="ghost" title="Sentence Starter Spellbook (H)">Spellbook</button>
     <button id="btnSkills" class="ghost" title="View Skill Tree (J)">Skills</button>
     <button id="btnJournal" class="primary" title="Open Journal">Journal</button>
+    <button id="btnSettings" class="ghost" title="Open Settings">Settings</button>
   </div>
 </div>
 <div id="lootPopup"><div class="card">+<span id="lootName">Relic</span> added to inventory</div></div>
@@ -2036,6 +2037,13 @@ document.addEventListener('DOMContentLoaded',()=>{
   </div>
 </div>
 
+<div id="settingsPanel" class="panel">
+  <div class="panel-card">
+    <h3>Settings</h3>
+    <label><input type="checkbox" id="chkSound" checked> Enable Sound</label>
+  </div>
+</div>
+
 
 <script id="engage-js">
 (function(){
@@ -2047,11 +2055,28 @@ document.addEventListener('DOMContentLoaded',()=>{
 
   const xpValue = document.getElementById('xpValue'), xpMax = document.getElementById('xpMax'), xpFill = document.getElementById('xp-fill'), levelValue = document.getElementById('levelValue');
   const lootPopup = document.getElementById('lootPopup'), lootName = document.getElementById('lootName');
-  const skillNodes = document.getElementById('skillNodes'); const spellbookPanel = document.getElementById('spellbookPanel'); const skillTreePanel = document.getElementById('skillTreePanel');
+  const skillNodes = document.getElementById('skillNodes'); const spellbookPanel = document.getElementById('spellbookPanel'); const skillTreePanel = document.getElementById('skillTreePanel'); const settingsPanel = document.getElementById('settingsPanel'); const chkSound = document.getElementById('chkSound');
+
+  let soundEnabled = true;
+  let audioCtx;
+  function playSound(type){
+    if(!soundEnabled) return;
+    try{
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      const freq = type==='levelup'?880:type==='loot'?660:440;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.25);
+    }catch(e){ console.warn('audio error',e); }
+  }
 
   function updateHUD(){ if(xpValue) xpValue.textContent = gs.xp; if(xpMax) xpMax.textContent = gs.xpToNext; if(levelValue) levelValue.textContent = gs.level; if(xpFill) xpFill.style.width = Math.min(100,(gs.xp/gs.xpToNext)*100)+'%'; renderSkills(); renderSpellbook(); }
-  function addXP(amount){ gs.xp += amount; let up=false; while(gs.xp>=gs.xpToNext){ gs.xp-=gs.xpToNext; gs.level+=1; gs.xpToNext=Math.round(gs.xpToNext*1.25+20); up=true;} updateHUD(); if(up) toast('Level Up! You are now level '+gs.level+'.'); }
-  function addLoot(name){ gs.inventory.push(name); if(lootPopup){ lootName.textContent=name; lootPopup.style.display='block'; setTimeout(()=>lootPopup.style.display='none',1800);} }
+  function addXP(amount){ gs.xp += amount; let up=false; while(gs.xp>=gs.xpToNext){ gs.xp-=gs.xpToNext; gs.level+=1; gs.xpToNext=Math.round(gs.xpToNext*1.25+20); up=true;} updateHUD(); if(up){ playSound('levelup'); toast('Level Up! You are now level '+gs.level+'.'); } }
+  function addLoot(name){ gs.inventory.push(name); if(lootPopup){ lootName.textContent=name; lootPopup.style.display='block'; playSound('loot'); setTimeout(()=>lootPopup.style.display='none',1800);} }
   function toast(msg){ const el=document.createElement('div'); el.textContent=msg; el.style.position='absolute'; el.style.bottom='16px'; el.style.left='16px'; el.style.background='#111827'; el.style.color='#fff'; el.style.padding='8px 12px'; el.style.borderRadius='10px'; el.style.boxShadow='0 10px 24px rgba(0,0,0,.35)'; el.style.zIndex='80'; document.body.appendChild(el); setTimeout(()=>{el.remove();},2200); }
 
   function analyzeWriting(stage, text){
@@ -2073,6 +2098,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.getElementById('btnSpellbook')?.addEventListener('click',()=>toggle(spellbookPanel));
   document.getElementById('btnSkills')?.addEventListener('click',()=>toggle(skillTreePanel));
   document.getElementById('btnJournal')?.addEventListener('click',()=>{ try{ showPanel(document.getElementById('journalPanel')||document.getElementById('writingChallengeBox')); }catch(_){}});
+  document.getElementById('btnSettings')?.addEventListener('click',()=>toggle(settingsPanel));
+  chkSound?.addEventListener('change',(e)=>{ soundEnabled = e.target.checked; });
   window.addEventListener('keydown',(e)=>{ if(e.key.toLowerCase()==='h') toggle(spellbookPanel); if(e.key.toLowerCase()==='j') toggle(skillTreePanel); });
 
   (function hookQuestComplete(){
